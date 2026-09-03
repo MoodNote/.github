@@ -1,1013 +1,203 @@
-# 📔 MoodNote - Ứng Dụng Nhật Ký Cảm Xúc Thông Minh
+# 📔 MoodNote — AI-Assisted Emotional Journaling
 
-![Node.js](https://img.shields.io/badge/Node.js-LTS-339933?logo=node.js&logoColor=white)
-![React Native](https://img.shields.io/badge/React%20Native-0.81-61DAFB?logo=react&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.104-009688?logo=fastapi&logoColor=white)
+![NestJS](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-336791?logo=postgresql&logoColor=white)
-![License](https://img.shields.io/badge/License-ISC-blue.svg)
+![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![Expo](https://img.shields.io/badge/Expo-57-000020?logo=expo&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.135-009688?logo=fastapi&logoColor=white)
+![PhoBERT](https://img.shields.io/badge/Model-PhoBERT--base--v2-orange)
 
-> Ghi chép nhật ký cảm xúc, AI phân tích, gợi ý nhạc thông minh dựa trên tâm trạng
+> Write a diary entry, get an automatic Vietnamese emotion analysis, and receive
+> a music recommendation that matches — or gently shifts — your mood.
 
-**MoodNote** là một hệ thống toàn diện cho phép người dùng ghi lại cảm xúc hàng ngày, nhận phân tích AI tự động, và được gợi ý nhạc phù hợp với tâm trạng hiện tại.
+**MoodNote** is a multi-repo system built as a research / capstone project. A user
+logs how they feel each day; the backend hands the text to an AI service that
+classifies emotion on the Vietnamese **UIT-VSMEC** scheme; the result drives a
+music recommendation engine based on the affect circumplex.
 
 ---
 
-## 📑 Mục Lục
+## 📑 Table of Contents
 
+- [Overview](#-overview)
+- [Architecture](#-architecture)
+- [Components](#-components)
+- [Prerequisites](#-prerequisites)
 - [Quick Start](#-quick-start)
-- [Tổng Quan Dự Án](#-tổng-quan-dự-án)
-- [Kiến Trúc Hệ Thống](#-kiến-trúc-hệ-thống)
-- [Cách Cài Đặt](#-cách-cài-đặt)
-- [Chạy Ứng Dụng](#-chạy-ứng-dụng)
-- [Cấu Trúc Dự Án](#-cấu-trúc-dự-án)
-- [Các Tính Năng Chính](#-các-tính-năng-chính)
-- [Technology Stack](#-technology-stack)
-- [API Documentation](#-api-documentation)
-- [Contribute](#-contribute)
-- [Troubleshooting](#-troubleshooting)
-- [Resources](#-resources)
+- [AI Emotion Analysis](#-ai-emotion-analysis)
+- [Music Recommendation](#-music-recommendation)
+- [API](#-api)
+- [Project Layout](#-project-layout)
+- [Contributing](#-contributing)
+- [Authors](#-authors)
+
+---
+
+## 🎯 Overview
+
+| Area                     | What it does                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Authentication**       | Register, email verification (OTP), login with JWT access/refresh, password reset, account lockout                                    |
+| **Mood journaling**      | Rich-text entries (Quill delta), custom mood tags, content encrypted at rest (AES-256-GCM), analysis triggered automatically on write |
+| **AI emotion analysis**  | 7 UIT-VSMEC emotion labels + sentiment score + intensity + keywords, from a fine-tuned PhoBERT model                                  |
+| **Music recommendation** | Mirror mode (match the mood) and Shift mode (move toward a target mood), over a ~15k-track Spotify feature dataset                    |
+| **Admin**                | User management, music catalog CRUD, system metrics, push notifications                                                               |
+
+**Platforms:** Android first (React Native / Expo), plus a web client and an admin
+dashboard. Primary language is Vietnamese.
+
+---
+
+## 🧩 Components
+
+All components live in their own repositories under
+[`github.com/MoodNote`](https://github.com/MoodNote).
+
+| Repo                                                                 | Stack                                                                                                                               | Port        | Notes                                                                                                                                                                                                                              |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [MoodNote-Backend](https://github.com/MoodNote/MoodNote-Backend)     | NestJS 11, Prisma 7 + PostgreSQL, Redis + BullMQ, Nodemailer, Firebase Admin (FCM), Cloudinary. Node ≥ 22.                          | `3000`      | REST API, module-based monolith. Ships `docker-compose.infra.yml` (Postgres + Redis) and `docker-compose.yml` (full).                                                                                                              |
+| [MoodNote-Mobile](https://github.com/MoodNote/MoodNote-Mobile)       | React Native 0.86, Expo 57, expo-router, React 19, Zustand, react-hook-form + Zod, i18next (vi/en), Firebase messaging, Reanimated. | Expo `8081` | Android-first mobile app.                                                                                                                                                                                                          |
+| [MoodNote-WebClient](https://github.com/MoodNote/MoodNote-WebClient) | Vite + React 19 + TS, React Router v7 (library mode), CSS Modules, Recharts, react-hook-form + Zod, axios.                          | Vite `5173` | End-user web client. **API layer not wired up yet.**                                                                                                                                                                               |
+| [MoodNote-Admin](https://github.com/MoodNote/MoodNote-Admin)         | Vite + React 19 + TS, React Router v7, Radix UI, Recharts, sonner, axios.                                                           | Vite `5173` | Admin dashboard (users, music catalog, analytics).                                                                                                                                                                                 |
+| [MoodNote-AI](https://github.com/MoodNote/MoodNote-AI)               | FastAPI, PhoBERT-base-v2 fine-tuned on UIT-VSMEC, PyTorch, Transformers, vncorenlp / pyvi, MongoDB, Weights & Biases. Python 3.11+. | `8000`      | **Being rebuilt in 7 phases (currently early phases: scaffold, data, training/ablation).** The serving layer is not yet stable.                                                                                                    |
+| [MoodNote-Music](https://github.com/MoodNote/MoodNote-Music)         | Python data pipeline (`download_music.py` → `enrich_genres.py` → `clean_music.py`).                                                 | —           | ~15k Spotify tracks with audio features, filtered to a VN / K-pop / international artist allowlist. Output (`music.csv/json/parquet`) is gitignored and regenerated; seeded into Postgres via `npm run seed:music` in the backend. |
+
+---
+
+## ✅ Prerequisites
+
+- **Node.js** ≥ 22 + npm — backend, web client, admin, landing page, mobile
+- **Python** 3.11+ — AI service, music pipeline
+- **PostgreSQL** 15+ — backend main store
+- **Redis** 7+ — backend cache & queues
+- **MongoDB** 6+ — AI service result storage
+- **Docker** + Docker Compose — optional; the backend can start Postgres + Redis for you
+- **Android Studio** or **Expo Go** — to run the mobile app
 
 ---
 
 ## 🚀 Quick Start
 
-### Yêu cầu tối thiểu
-
-- **Node.js** v18+ (Backend, Admin)
-- **Python** 3.11+ (AI Service)
-- **PostgreSQL** 15+ (Main Database)
-- **MongoDB** 6+ (AI Service)
-- **Android SDK** 8.0+ (Mobile) hoặc **Expo** (Development)
-
-### Clone & Setup (5 phút)
+Clone the repos you need side by side:
 
 ```bash
-# Clone toàn bộ dự án
-git clone https://github.com/your-org/MoodNote.git
-cd MoodNote
+git clone https://github.com/MoodNote/MoodNote-Backend.git
+git clone https://github.com/MoodNote/MoodNote-AI.git
+git clone https://github.com/MoodNote/MoodNote-WebClient.git
+git clone https://github.com/MoodNote/MoodNote-Admin.git
+git clone https://github.com/MoodNote/MoodNote-Mobile.git
+git clone https://github.com/MoodNote/MoodNote-LandingPage.git
+git clone https://github.com/MoodNote/MoodNote-Music.git
+```
 
-# Setup Backend
-cd MoodNote-BE
+### Backend — `:3000`
+
+```bash
+cd MoodNote-Backend
 npm install
-cp .env.example .env          # Setup biến môi trường
-npx prisma migrate dev        # Database setup
-npm run dev                   # Backend chạy ở :3000
+cp .env.example .env            # fill in DATABASE_URL, JWT secrets, SMTP, FCM, Cloudinary
+npm run docker:infra:up         # start PostgreSQL + Redis (or bring your own)
+npm run prisma:generate
+npm run prisma:migrate:dev
+npm run db:seed                 # optional base data
+npm run seed:music              # optional: load ../MoodNote-Music output into Postgres
+npm run start:dev
+```
 
-# (Ở terminal khác) Setup Frontend
-cd MoodNote-FE
-npm install
-npm start                     # Expo ở :8081
+### AI Service — `:8000`
 
-# (Ở terminal khác) Setup AI Service
+```bash
 cd MoodNote-AI
+python -m venv venv && source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-python scripts/run_api.py     # AI Service ở :8000
-
-# (Ở terminal khác) Setup Admin Dashboard
-cd MoodNote-Admin
-npm install
-npm run dev                   # Admin ở :5173
-```
-
-### Truy cập ứng dụng
-
-- 📱 **Mobile**: Expo app (scan QR code từ terminal)
-- 💻 **Admin Dashboard**: http://localhost:5173
-- 🔧 **Backend API**: http://localhost:3000
-- 🧠 **AI Service**: http://localhost:8000
-
----
-
-## 🎯 Tổng Quan Dự Án
-
-### Mục tiêu
-
-MoodNote giúp người dùng:
-
-- 📝 **Ghi chép cảm xúc** hàng ngày dưới dạng văn bản hoặc giọng nói
-- 🧠 **Phân tích cảm xúc** tự động bằng AI với độ chính xác ≥75%
-- 🎵 **Nhận gợi ý nhạc** phù hợp với tâm trạng (Mirror Mode hoặc Shift Mode)
-- 📊 **Theo dõi xu hướng** cảm xúc theo thời gian
-- 🔔 **Nhận nhắc nhở** hàng ngày để ghi chép
-- 💾 **Bảo vệ dữ liệu** với mã hóa AES-256-GCM
-
-### Các Tính Năng Chính
-
-| Tính Năng | Mô Tả |
-| --- | --- |
-| **Xác thực người dùng** | Register, Login, Forgot Password, 2FA |
-| **Ghi nhật ký cảm xúc** | Rich text, voice input, tags, offline support |
-| **Phân tích cảm xúc AI** | 6 loại cảm xúc, sentiment score, intensity |
-| **Gợi ý nhạc thông minh** | Mirror Mode (cùng cảm xúc), Shift Mode (cải thiện) |
-| **Thống kê & biểu đồ** | Emotion trends, keywords, pattern detection |
-| **Admin Dashboard** | User management, music database, analytics |
-| **Notification** | Daily reminders, push notifications |
-
-### Platform Hỗ Trợ
-
-- 📱 **Android** (v8.0+) — ưu tiên
-- 🌐 **Web Admin Dashboard** (Chrome, Firefox)
-- 📝 **Voice-to-text** tiếng Việt
-- 🔌 **Offline support** (ghi nhật ký, auto-sync sau)
-
-### Ngôn Ngữ & Vùng
-
-- 🇻🇳 **Tiếng Việt** (primary)
-- ✅ Xử lý dấu + không dấu
-- ✅ Tuân thủ Nghị định 13/2023/NĐ-CP (GDPR equivalent)
-
----
-
-## 🏗️ Kiến Trúc Hệ Thống
-
-### Sơ Đồ Kiến Trúc
-
-```
-┌─────────────────────────────────────────────┐
-│           CLIENT LAYER                      │
-│  ┌──────────────────┐   ┌─────────────────┐ │
-│  │  Mobile App      │   │  Admin Web      │ │
-│  │ (React Native)   │   │  (React)        │ │
-│  │  Android 8.0+    │   │                 │ │
-│  └──────────────────┘   └─────────────────┘ │
-└────────────┬─────────────────────────────────┘
-             │ HTTPS/REST + JWT
-┌────────────▼──────────────────────────────────┐
-│   MAIN BACKEND (Node.js + Express)           │
-│  ┌────────────────────────────────────────┐  │
-│  │ Routes & Controllers                   │  │
-│  │- Auth, Entries, Analytics, Admin       │  │
-│  └────────────────────────────────────────┘  │
-│  ┌────────────────────────────────────────┐  │
-│  │ Business Logic Services                │  │
-│  │- User, Mood, Music, Statistics         │  │
-│  └────────────────────────────────────────┘  │
-│  ┌────────────────────────────────────────┐  │
-│  │ Data Access (Prisma ORM)               │  │
-│  └────────────────────────────────────────┘  │
-└────────────┬──────────────────────────────────┘
-             │ SQL Protocol
-             │
-    ┌────────┴────────────┬──────────────────┐
-    │                     │                  │
-┌───▼────────┐   ┌────────▼────┐    ┌───────▼────────┐
-│PostgreSQL  │   │  MongoDB    │    │AI Service      │
-│(Main DB)   │   │(AI Results) │    │(FastAPI)       │
-└────────────┘   └─────────────┘    │                │
-                                     │- NLP Pipeline  │
-                                     │- Vietnamese    │
-                                     │- Emotion      │
-                                     │  Classification│
-                                     └────────────────┘
-```
-
-### 5 Repositories Chính
-
-#### 1. **MoodNote-BE** (Backend Server)
-
-- **Công nghệ**: Node.js, Express, TypeScript, Prisma
-- **Database**: PostgreSQL
-- **Trách nhiệm**: API logic, user management, entry storage, notifications
-- **Port**: 3000
-- [📖 Chi tiết](../MoodNote-BE/README.md)
-
-#### 2. **MoodNote-FE** (Mobile App)
-
-- **Công nghệ**: React Native, Expo, TypeScript
-- **Platform**: Android (priority), Web, iOS
-- **Trách nhiệm**: UI/UX, voice input, offline support, real-time sync
-- [📖 Chi tiết](../MoodNote-FE/CLAUDE.md)
-
-#### 3. **MoodNote-Admin** (Admin Dashboard)
-
-- **Công nghệ**: React, TypeScript, Vite
-- **Database**: Rest API từ MoodNote-BE
-- **Trách nhiệm**: User management, music database, system analytics
-- **Port**: 5173
-- [📖 Chi tiết](../MoodNote-Admin/README.md)
-
-#### 4. **MoodNote-AI** (AI Emotion Service)
-
-- **Công nghệ**: FastAPI, Python, PhoBERT NLP
-- **Database**: MongoDB
-- **Trách nhiệm**: Vietnamese emotion classification, sentiment analysis, keyword extraction
-- **Port**: 8000
-- [📖 Chi tiết](../MoodNote-AI/README.md)
-
-#### 5. **MoodNote-Music** (Music Database & Scripts)
-
-- **Công nghệ**: Python scripts, CSV/JSON data
-- **Trách nhiệm**: Music data preparation, genre enrichment, filtering
-- [📖 Chi tiết](../MoodNote-Music/README.md)
-
-### Quan Hệ Giữa Các Component
-
-```
-Mobile App (FE)
-    ↓ REST API + JWT
-Backend API (BE) ←→ PostgreSQL
-    ↓ HTTP (emotion analysis)          ↓ Admin Web
-AI Service (AI) ←→ MongoDB             (Admin)
-    ↓ Music recommendations
-Music Database (Music)
-```
-
----
-
-## 📥 Cách Cài Đặt
-
-### Bước 1: Clone Repository
-
-```bash
-git clone https://github.com/your-org/MoodNote.git
-cd MoodNote
-```
-
-### Bước 2: Backend Setup
-
-```bash
-cd MoodNote-BE
-
-# Install dependencies
-npm install
-
-# Setup environment variables
 cp .env.example .env
-
-# Edit .env file với các biến:
-# - DATABASE_URL=postgresql://user:password@localhost:5432/moodnote
-# - JWT_SECRET=your-secret-key
-# - FIREBASE_SERVICE_ACCOUNT_KEY=...
-# - SMTP_*=...
-
-# Database migrations
-npx prisma migrate dev
-
-# Seeding (optional)
-npx prisma db seed
+pytest -q                       # the serving entrypoint is still being rebuilt
 ```
 
-### Bước 3: AI Service Setup
+### Web Client / Admin / Landing Page — Vite `:5173`
 
 ```bash
-cd MoodNote-AI
-
-# Create Python virtual environment
-python -m venv venv
-
-# Activate venv
-# Windows: venv\Scripts\activate
-# macOS/Linux: source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Setup environment
-cp .env.example .env
-
-# Download pre-trained model (first time only)
-# Model sẽ được tải từ Hugging Face tự động
-```
-
-### Bước 4: Mobile App Setup
-
-```bash
-cd MoodNote-FE
-
-# Install dependencies
+cd MoodNote-WebClient    # or MoodNote-Admin, or MoodNote-LandingPage
 npm install
-
-# Setup environment
-cp .env.example .env
-# - API_URL=http://localhost:3000
-# - AI_API_URL=http://localhost:8000
-
-# Install Expo CLI (if not already)
-npm install -g expo-cli
-```
-
-### Bước 5: Admin Dashboard Setup
-
-```bash
-cd MoodNote-Admin
-
-# Install dependencies
-npm install
-
-# Setup environment
-cp .env.example .env
-# - VITE_API_URL=http://localhost:3000
-# - VITE_API_TIMEOUT=10000
-```
-
-### Bước 6: Database Setup
-
-**PostgreSQL**:
-
-```bash
-# macOS
-brew install postgresql@15
-brew services start postgresql@15
-
-# Linux (Ubuntu/Debian)
-sudo apt-get install postgresql postgresql-contrib
-sudo systemctl start postgresql
-
-# Windows
-# Download từ https://www.postgresql.org/download/windows/
-
-# Tạo database
-createdb moodnote
-```
-
-**MongoDB**:
-
-```bash
-# macOS
-brew install mongodb-community
-brew services start mongodb-community
-
-# Linux
-sudo apt-get install -y mongodb
-
-# Windows / Docker
-docker run -d -p 27017:27017 --name mongodb mongo:latest
-```
-
----
-
-## 🚀 Chạy Ứng Dụng
-
-### Terminal 1: Backend API
-
-```bash
-cd MoodNote-BE
+cp .env.example .env     # where present; set the backend URL
 npm run dev
-# Output:
-# listening on port 3000
-# Database connected
 ```
 
-### Terminal 2: AI Service
+### Mobile — Expo `:8081`
 
 ```bash
-cd MoodNote-AI
-python scripts/run_api.py
-# Output:
-# Uvicorn running on http://0.0.0.0:8000
-```
-
-### Terminal 3: Mobile App
-
-```bash
-cd MoodNote-FE
-npm start
-# Quét QR code với Expo app trên điện thoại
-```
-
-### Terminal 4: Admin Dashboard
-
-```bash
-cd MoodNote-Admin
-npm run dev
-# Output:
-# Local: http://localhost:5173
-```
-
-### Verify Services
-
-```bash
-# Backend health check
-curl http://localhost:3000/health
-
-# AI Service health check
-curl http://localhost:8000/health
-
-# Admin Dashboard
-open http://localhost:5173
-```
-
----
-
-## 📁 Cấu Trúc Dự Án
-
-### MoodNote-BE (Backend)
-
-```
-MoodNote-BE/
-├── src/
-│   ├── config/              # Database, auth, email configuration
-│   ├── controllers/         # Request handlers
-│   ├── services/            # Business logic
-│   ├── routes/              # API routes
-│   ├── middlewares/         # Auth, validation, error handling
-│   ├── utils/               # JWT, password, token helpers
-│   ├── validators/          # Zod validation schemas
-│   ├── app.ts              # Express setup
-│   └── index.ts            # Entry point
-├── prisma/
-│   ├── schema.prisma        # Database schema
-│   ├── migrations/          # Database migrations
-│   └── seed.ts              # Database seeding
-├── docs/                    # API documentation
-├── package.json
-└── .env
-```
-
-**Công nghệ chính**:
-
-- Express 5.2+
-- Prisma 7.4+
-- PostgreSQL 15+
-- TypeScript 5.9+
-- JWT + bcrypt
-- Zod validation
-
-### MoodNote-FE (Mobile)
-
-```
-MoodNote-FE/
-├── src/
-│   ├── app/                 # Expo Router file-based routing
-│   │   ├── (auth)/         # Unauthenticated screens
-│   │   └── (app)/          # Protected screens
-│   ├── components/
-│   │   ├── ui/             # Base UI components
-│   │   └── layout/         # Layout components
-│   ├── contexts/           # React Context
-│   ├── hooks/              # Custom hooks
-│   ├── lib/                # Configured libraries
-│   ├── services/           # API calls
-│   └── schemas/            # Zod validation
-├── package.json
-├── app.json                # Expo config
-└── .env
-```
-
-**Công nghệ chính**:
-
-- React Native 0.81+
-- Expo 54+
-- TypeScript 5.9+
-- Zustand (state management)
-- react-hook-form (forms)
-- Axios (http client)
-
-### MoodNote-Admin (Admin Web)
-
-```
-MoodNote-Admin/
-├── src/
-│   ├── components/         # Reusable React components
-│   ├── contexts/           # Context providers
-│   ├── hooks/              # Custom hooks
-│   ├── pages/              # Page components
-│   ├── services/           # API clients
-│   ├── styles/             # CSS/styling
-│   ├── types/              # TypeScript types
-│   ├── utils/              # Utilities
-│   ├── App.tsx             # Main component
-│   └── main.tsx            # Entry point
-├── public/
-├── vite.config.ts
-├── tsconfig.json
-└── package.json
-```
-
-**Công nghệ chính**:
-
-- React 19.2+
-- TypeScript 5.9+
-- Vite (bundler)
-- Axios (http)
-
-### MoodNote-AI (AI Service)
-
-```
-MoodNote-AI/
-├── src/
-│   ├── data/              # Data loading & preprocessing
-│   ├── models/            # Model definitions & inference
-│   ├── training/          # Training scripts
-│   ├── inference/         # FastAPI server & endpoints
-│   └── utils/             # Helpers & utilities
-├── scripts/
-│   ├── prepare_data.py    # Dataset preparation
-│   ├── train.py           # Training script
-│   └── run_api.py         # API server
-├── configs/               # YAML configuration files
-├── data/                  # Dataset directory
-│   ├── raw/
-│   ├── processed/
-│   └── cache/
-├── models/                # Saved models
-├── requirements.txt       # Python dependencies
-└── .env
-```
-
-**Công nghệ chính**:
-
-- FastAPI 0.104+
-- Python 3.11+
-- PhoBERT (Vietnamese BERT)
-- PyTorch
-- MongoDB (result storage)
-- Weights & Biases (experiment tracking)
-
----
-
-## 💡 Các Tính Năng Chính
-
-### 🔐 Authentication & Security
-
-- **Registration**: Email verification với OTP 6 chữ số
-- **Login**: JWT tokens (access: 24h, refresh: 7 days)
-- **Password**: Bcrypt hashing (12 salt rounds)
-- **Account Lockout**: 5 lần sai → lock 15 phút
-- **Encryption**: AES-256-GCM cho sensitive data
-- **GDPR Compliant**: Tuân thủ quy định bảo vệ dữ liệu
-
-### 📝 Mood Entry Management
-
-- **Rich Text**: Quill Delta JSON editor
-- **Voice Input**: Speech-to-text tiếng Việt
-- **Tags**: Custom mood tags
-- **Offline Support**: Auto-sync khi có mạng
-- **Auto-save**: Mỗi 5-10 giây
-- **Encryption**: Dữ liệu được mã hóa lưu trữ
-- **Capacity**: 10-5000 ký tự per entry
-
-### 🧠 AI Emotion Analysis
-
-**6 Loại Cảm Xúc**:
-
-1. 😊 **Vui vẻ** (Happy) — Enjoyment, joy, excitement
-2. 😢 **Buồn bã** (Sad) — Sadness, grief, melancholy
-3. 😠 **Tức giận** (Angry) — Anger, frustration, rage
-4. 😟 **Lo lắng** (Anxious) — Worry, nervousness, stress
-5. 😨 **Sợ hãi** (Fearful) — Fear, terror, panic
-6. 😐 **Bình thường** (Neutral) — Other, mixed emotions
-
-**Output Analysis**:
-
-- **Emotion Type**: Một trong 6 cảm xúc (highest confidence)
-- **Sentiment Score**: -1.0 (very negative) → +1.0 (very positive)
-- **Intensity**: 0-100 (mức độ mạnh yếu)
-- **Keywords**: 3-10 từ khóa quan trọng
-- **Confidence**: Xác suất dự đoán
-
-**Performance**:
-
-- Accuracy: ≥ 75%
-- Latency: ≤ 3 giây (<1000 ký tự)
-- Model: PhoBERT fine-tuned on UIT-VSMEC
-
-### 🎵 Music Recommendation Engine
-
-**2 Chế độ Gợi ý**:
-
-| Mode | Mô Tả | Ứng dụng |
-| --- | --- | --- |
-| **Mirror Mode** | Gợi ý nhạc cùng tâm trạng hiện tại | Phản chiếu, xác nhận cảm xúc |
-| **Shift Mode** | Gợi ý nhạc giúp cải thiện tâm trạng | Nâng cao tâm trạng tiêu cực |
-
-**Mapping Cảm Xúc → Nhạc**:
-
-```
-😊 Happy    → Tags: happy, upbeat, energetic  | Genre: Pop, Dance
-😢 Sad      → Tags: sad, melancholic          | Genre: Ballad, Acoustic
-😠 Angry    → Tags: angry, intense            | Genre: Rock, Metal
-😟 Anxious  → Tags: calm, peaceful            | Genre: Chill, Ambient
-😨 Fearful  → Tags: comforting, soothing      | Genre: Soft, Instrumental
-😐 Neutral  → Tags: various                   | Genre: All
-```
-
-**Database Nhạc**:
-
-- 500-1000+ bài hát
-- Metadata: Tên, nghệ sĩ, album, năm, thể loại
-- Mood tagging: 1+ tags per song
-- Vietnamese & International artists
-
-### 📊 Statistics & Analytics
-
-**User Statistics**:
-
-- 📈 Emotion distribution (pie chart)
-- 📅 Daily/weekly/monthly trends
-- 🏆 Most common emotions
-- 📝 Top keywords
-- 🎵 Top recommended songs
-
-**System Analytics** (Admin):
-
-- 👥 DAU, MAU, retention rate
-- 📱 Platform distribution
-- 🎉 Content metrics (total entries, average per user)
-- 🔧 System health (API response time, error rate)
-
-### ⚙️ Admin Dashboard
-
-**Features**:
-
-- 👤 **User Management**: List, search, filter, lock/unlock, delete
-- 🎵 **Music Database**: CRUD songs, bulk import CSV, manage genres
-- 📊 **Analytics**: User metrics, content metrics, system health
-- 🔔 **Push Notifications**: Send bulk notifications to users
-- ⚙️ **System Config**: Settings, feature flags
-- 📋 **Audit Logs**: Activity tracking
-
----
-
-## 🛠️ Technology Stack
-
-### Frontend
-
-| Layer | Technology | Version |
-| --- | --- | --- |
-| **Mobile** | React Native | 0.81+ |
-| **Platform** | Android / Expo | 54.0+ |
-| **Language** | TypeScript | 5.9+ |
-| **State** | Zustand | 5.0+ |
-| **Forms** | react-hook-form | 7.7+ |
-| **HTTP** | Axios | 1.13+ |
-| **Validation** | Zod | 4.3+ |
-| **Storage** | expo-secure-store | 15.0+ |
-
-### Backend
-
-| Layer | Technology | Version |
-| --- | --- | --- |
-| **Runtime** | Node.js | 18+ LTS |
-| **Framework** | Express | 5.2+ |
-| **Language** | TypeScript | 5.9+ |
-| **ORM** | Prisma | 7.4+ |
-| **Validation** | Zod | 4.3+ |
-| **Security** | bcrypt, JWT | Latest |
-| **Email** | Nodemailer | 8.0+ |
-
-### Admin
-
-| Layer | Technology | Version |
-| --- | --- | --- |
-| **Framework** | React | 19.2+ |
-| **Language** | TypeScript | 5.9+ |
-| **Bundler** | Vite | 8.0+ |
-| **Routing** | React Router | 7.13+ |
-| **HTTP** | Axios | 1.13+ |
-
-### Database
-
-| Database | Version | Purpose |
-| --- | --- | --- |
-| **PostgreSQL** | 15+ | Main data store |
-| **MongoDB** | 6+ | AI results & caching |
-
-### AI/ML
-
-| Technology | Version | Purpose |
-| --- | --- | --- |
-| **FastAPI** | 0.104+ | API framework |
-| **Python** | 3.11+ | Core language |
-| **PhoBERT** | Latest | Vietnamese NLP |
-| **PyTorch** | 2.0+ | Deep learning |
-| **scikit-learn** | 1.3+ | ML utilities |
-
-### DevOps
-
-| Technology | Purpose |
-| --- | --- |
-| **Docker** | Containerization |
-| **Docker Compose** | Multi-container orchestration |
-| **GitHub Actions** | CI/CD pipeline |
-
-### Security
-
-| Technology | Purpose |
-| --- | --- |
-| **bcrypt** | Password hashing |
-| **JWT** | Token authentication |
-| **AES-256-GCM** | Data encryption |
-| **HTTPS/TLS** | Transport security |
-| **Rate Limiting** | DDoS protection |
-
----
-
-## 📡 API Documentation
-
-### Base URLs
-
-```
-Production:
-- Backend API: https://api.moodnote.com
-- AI Service: https://ai.moodnote.com
-- Admin Dashboard: https://admin.moodnote.com
-
-Development:
-- Backend API: http://localhost:3000
-- AI Service: http://localhost:8000
-- Admin Dashboard: http://localhost:5173
-```
-
-### Authentication
-
-Tất cả requests (ngoại trừ auth endpoints) cần JWT token trong header:
-
-```http
-Authorization: Bearer <access_token>
-```
-
-### Main Endpoints
-
-#### Authentication
-
-```
-POST   /api/auth/register          Register new user
-POST   /api/auth/login             Login user
-POST   /api/auth/verify-email      Verify email with OTP
-POST   /api/auth/refresh-token     Refresh access token
-POST   /api/auth/logout            Logout user
-POST   /api/auth/forgot-password   Request password reset
-POST   /api/auth/reset-password    Reset password
-```
-
-#### Mood Entries
-
-```
-POST   /api/entries                Create mood entry
-GET    /api/entries                List user's entries
-GET    /api/entries/:id            Get entry detail
-PUT    /api/entries/:id            Update entry
-DELETE /api/entries/:id            Delete entry
-```
-
-#### Emotion Analysis
-
-```
-POST   /api/entries/:id/analyze    Analyze entry emotions (AI)
-GET    /api/entries/:id/analysis   Get analysis results
-```
-
-#### Music Recommendations
-
-```
-GET    /api/music/recommendations             Get music based on mood
-GET    /api/music/recommendations/:entryId    Get for specific entry
-POST   /api/music/playlists                   Create playlist
-GET    /api/music/playlists                   List user playlists
-```
-
-#### Statistics
-
-```
-GET    /api/statistics/emotions    Emotion distribution
-GET    /api/statistics/trends      Trends over time
-GET    /api/statistics/keywords    Top keywords
-```
-
-#### Admin
-
-```
-GET    /api/admin/users            List all users
-GET    /api/admin/analytics        System analytics
-POST   /api/admin/music            Add/edit music
-DELETE /api/admin/music/:id        Delete music
-```
-
-### Full API Specs
-
-- 📖 [Auth API Specification](../MoodNote-Docs/API/api-spec-auth.pdf)
-- 📖 [Entries API Specification](../MoodNote-Docs/API/api-spec-entries.pdf)
-- 📖 [Users API Specification](../MoodNote-Docs/API/api-spec-users.pdf)
-- 📖 [AI Service API](../MoodNote-AI/README.md#api-endpoints)
-
----
-
-## 🤝 Contribute
-
-### Cách Đóng Góp
-
-1. **Fork** repository
-2. **Create** feature branch: `git checkout -b feature/your-feature`
-3. **Commit** changes: `git commit -m "Add your feature"`
-4. **Push** to branch: `git push origin feature/your-feature`
-5. **Open** Pull Request
-
-### Code Style
-
-- **Language**: TypeScript (strict mode)
-- **Formatter**: ESLint + Prettier
-- **Naming**: camelCase for variables/functions, PascalCase for classes/components
-- **Comments**: JSDoc for functions, meaningful comments for complex logic
-- **Testing**: Unit tests for utils, integration tests for APIs
-
-### Commit Messages
-
-```
-feat: Add new feature
-fix: Fix bug
-docs: Update documentation
-style: Format code
-refactor: Restructure code
-test: Add/update tests
-chore: Update dependencies
-```
-
-### Pull Request Guidelines
-
-- ✅ Tests pass locally
-- ✅ Code follows style guide
-- ✅ Documentation updated
-- ✅ No console errors/warnings
-- ✅ PR description explains changes
-
-### Setup Development Environment
-
-```bash
-# Clone your fork
-git clone https://github.com/your-username/MoodNote.git
-cd MoodNote
-
-# Create development branch
-git checkout -b feature/your-feature
-
-# Install all dependencies
-npm install         # MoodNote-BE, MoodNote-Admin, MoodNote-FE
-pip install -r requirements.txt  # MoodNote-AI
-
-# Run tests
-npm test
-
-# Format code
-npm run lint
-npm run format
-```
-
-### Development Workflow
-
-```bash
-# Before submitting PR:
-1. npm run build      # Build check
-2. npm test           # Run tests
-3. npm run lint       # Check linting
-4. npm run format     # Auto-format code
-5. git push origin feature/your-feature
-```
-
----
-
-## 🐛 Troubleshooting
-
-### Backend Issues
-
-**Error: "Cannot connect to PostgreSQL"**
-
-```bash
-# Check PostgreSQL is running
-psql -U postgres -c "SELECT 1"
-
-# Verify DATABASE_URL in .env
-# Format: postgresql://user:password@localhost:5432/moodnote
-
-# Run migrations
-npx prisma migrate dev
-```
-
-**Error: "Port 3000 already in use"**
-
-```bash
-# Kill process on port 3000
-lsof -ti:3000 | xargs kill -9
-
-# Or use different port
-PORT=3001 npm run dev
-```
-
-**Error: "Prisma migration failed"**
-
-```bash
-# Reset database (development only!)
-npx prisma migrate reset
-
-# Or manually drop and recreate
-psql -U postgres -c "DROP DATABASE moodnote;"
-psql -U postgres -c "CREATE DATABASE moodnote;"
-npx prisma migrate dev
-```
-
-### AI Service Issues
-
-**Error: "Model not found"**
-
-```bash
-# Models are downloaded on first run
-# If stuck, manually download:
-python -c "from transformers import AutoModel; AutoModel.from_pretrained('vinai/phobert-base')"
-```
-
-**Error: "MongoDB connection failed"**
-
-```bash
-# Check MongoDB is running
-mongosh
-
-# Verify MONGODB_URL in .env
-# Format: mongodb://localhost:27017/moodnote
-```
-
-### Mobile App Issues
-
-**Error: "Cannot connect to backend"**
-
-```bash
-# Check API_URL in .env matches backend port
-API_URL=http://localhost:3000
-
-# Check backend is running
-curl http://localhost:3000/health
-```
-
-**Error: "Expo QR code not scanning"**
-
-```bash
-# Restart Expo server
-npm start --clear
-
-# Use Tunnel mode instead of LAN
-npm start -- --tunnel
-```
-
-### Admin Dashboard Issues
-
-**Error: "Page not loading"**
-
-```bash
-# Clear cache and rebuild
-rm -rf node_modules
+cd MoodNote-Mobile
 npm install
-npm run dev
-
-# Check VITE_API_URL in .env
-```
-
-### Database Issues
-
-**PostgreSQL: "Too many connections"**
-
-```bash
-# Check connections
-psql -U postgres -c "SELECT datname, count(*) FROM pg_stat_activity GROUP BY datname;"
-
-# Kill idle connections
-psql -U postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE state='idle';"
-```
-
-**MongoDB: "Connection timeout"**
-
-```bash
-# Restart MongoDB
-brew services restart mongodb-community
-
-# Or with Docker
-docker restart mongodb
+cp .env.example .env     # API_URL, AI_API_URL
+npm start                # scan the QR code with Expo Go
 ```
 
 ---
 
-## 📚 Resources
+## 🧠 AI Emotion Analysis
 
-### Documentation
+MoodNote-AI classifies a Vietnamese text into **7 UIT-VSMEC labels**:
 
-- 📋 [Software Requirements Specification (SRS)](../MoodNote-Docs/MoodNote_SRS.md) — Chi tiết yêu cầu
-- 🏗️ [System Architecture](../MoodNote-Docs/MoodNote%20System%20Architecture/MoodNote_System_Architecture.plantuml) — Sơ đồ kiến trúc
+| Label     | Sentiment weight |
+| --------- | ---------------- |
+| Enjoyment | `+1.0`           |
+| Surprise  | `+0.3`           |
+| Other     | `0.0`            |
+| Fear      | `-0.5`           |
+| Disgust   | `-0.7`           |
+| Sadness   | `-0.8`           |
+| Anger     | `-0.9`           |
 
-### Individual Repositories
+For each entry the service returns the dominant emotion, a **sentiment score**
+(−1.0 … +1.0), an **intensity** value, and extracted **keywords**. The model is
+**PhoBERT-base-v2** fine-tuned on UIT-VSMEC.
 
-- 🔵 [MoodNote-BE](../MoodNote-BE/README.md) — Backend API
-- 📱 [MoodNote-FE](../MoodNote-FE/CLAUDE.md) — Mobile App
-- 🌐 [MoodNote-Admin](../MoodNote-Admin/README.md) — Admin Dashboard
-- 🧠 [MoodNote-AI](../MoodNote-AI/README.md) — AI Service
-- 🎵 [MoodNote-Music](../MoodNote-Music/README.md) — Music Database
-
-### Getting Help
-
-- 📧 **Email**: support@moodnote.com
-- 💬 **Discord**: [Join our community](#)
-- 🐛 **Issues**: [GitHub Issues](#)
-- 📝 **Discussions**: [GitHub Discussions](#)
-
-### License
-
-ISC License — See [LICENSE](../LICENSE) file for details.
+> Training and ablation are in progress. No accuracy or latency figures are
+> published here — they will ship with the research report.
 
 ---
 
-## 👥 Authors & Contributors
+## 🎵 Music Recommendation
 
-- **Huyền Nhật Toàn** — Project Lead, Full Stack
-- **Team Members** — Engineering & Design
+Two modes, selected per request (`RecommendationMode` = `MIRROR` | `SHIFT`):
+
+- **Mirror** — recommend tracks that sit at the same point on the affect
+  circumplex as the analysed emotion.
+- **Shift** — interpolate from the current mood toward a target mood using the
+  **ISO principle** (bounded by `shiftBudget` / `alphaMax`), so the playlist eases
+  the listener across rather than jarring them.
+
+The engine places tracks against **eight mood centroids** on Russell's circumplex
+(valence / arousal), scores by weighted distance over Spotify audio features, then
+applies a popularity bonus and a per-artist cap. Constants and algorithm live in
+[`MoodNote-Backend/src/modules/shared/music/`](https://github.com/MoodNote/MoodNote-Backend/tree/main/src/modules/shared/music).
+The catalog (~15k tracks) comes from **MoodNote-Music**.
 
 ---
 
-**Made with ❤️ for mental health awareness**
+## 📡 API
+
+Development base URLs:
+
+```
+Backend    http://localhost:3000/api/v1
+AI Service http://localhost:8000
+```
+
+All backend endpoints except auth require `Authorization: Bearer <accessToken>`.
+There is no Swagger on the backend — written specs live in
+`MoodNote-Backend/docs/api-spec/` (`admin/` and `users/`). The AI service exposes
+Swagger at `http://localhost:8000/docs`.
+
+---
+
+## 👥 Authors
+
+- **Huynh Nhat Toan** ([@ToanHuynh](https://github.com/ToanHuynh)) — project lead, full stack
+
+---
+
+**Made with ❤️ for mental-health awareness.**
