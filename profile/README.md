@@ -23,15 +23,10 @@ music recommendation engine based on the affect circumplex.
 ## 📑 Table of Contents
 
 - [Overview](#-overview)
-- [Architecture](#-architecture)
 - [Components](#-components)
 - [Prerequisites](#-prerequisites)
 - [Quick Start](#-quick-start)
-- [AI Emotion Analysis](#-ai-emotion-analysis)
 - [Music Recommendation](#-music-recommendation)
-- [API](#-api)
-- [Project Layout](#-project-layout)
-- [Contributing](#-contributing)
 - [Authors](#-authors)
 
 ---
